@@ -2,7 +2,6 @@ package main
 
 import (
 	"database/sql"
-	"errors"
 )
 
 type ParcelStore struct {
@@ -35,7 +34,7 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 func (s ParcelStore) Get(number int) (Parcel, error) {
 	// реализуйте чтение строки по заданному number
 	// здесь из таблицы должна вернуться только одна строка
-	row := s.db.QueryRow("SELECT * FROM parcel WHERE number = :num", sql.Named("num", number))
+	row := s.db.QueryRow("SELECT number, client, status, address, created_at FROM parcel WHERE number = :num", sql.Named("num", number))
 
 	// заполните объект Parcel данными из таблицы
 	p := Parcel{}
@@ -51,9 +50,9 @@ func (s ParcelStore) Get(number int) (Parcel, error) {
 func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	// реализуйте чтение строк из таблицы parcel по заданному client
 	// здесь из таблицы может вернуться несколько строк
-	rows, err := s.db.Query("SELECT * FROM parcel WHERE client = :cl", sql.Named("cl", client))
+	rows, err := s.db.Query("SELECT number, client, status, address, created_at FROM parcel WHERE client = :cl", sql.Named("cl", client))
 	if err != nil {
-		return []Parcel{}, err
+		return nil, err
 	}
 	defer rows.Close()
 
@@ -63,14 +62,14 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	for rows.Next() {
 		p := Parcel{}
 		if err := rows.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt); err != nil {
-			return []Parcel{}, err
+			return nil, err
 		}
 
 		res = append(res, p)
 	}
 
 	if err := rows.Err(); err != nil {
-		return []Parcel{}, err
+		return nil, err
 	}
 
 	return res, nil
@@ -86,37 +85,40 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 
 func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
-	parc, err := s.Get(number)
-	if err != nil {
-		return err
-	}
+	// parc, err := s.Get(number)
+	// if err != nil {
+	// 	return err
+	// }
 
 	// менять адрес можно только если значение статуса registered
-	if parc.Status != ParcelStatusRegistered {
-		return errors.New("Несоответствие статуса. Обновление адреса возможно, только если значение статуса registered")
-	}
+	// if parc.Status != ParcelStatusRegistered {
+	// 	return errors.New("Несоответствие статуса. Обновление адреса возможно, только если значение статуса registered")
+	// }
 
 	// замена адреса
-	_, err = s.db.Exec("UPDATE parcel SET address = :addr WHERE number = :num",
+	_, err := s.db.Exec("UPDATE parcel SET address = :addr WHERE number = :num AND status = :stat",
 		sql.Named("addr", address),
-		sql.Named("num", number))
+		sql.Named("num", number),
+		sql.Named("stat", ParcelStatusRegistered))
 
 	return err
 }
 
 func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
-	parc, err := s.Get(number)
-	if err != nil {
-		return err
-	}
+	// parc, err := s.Get(number)
+	// if err != nil {
+	// 	return err
+	// }
 
 	// удалять строку можно только если значение статуса registered
-	if parc.Status != ParcelStatusRegistered {
-		return errors.New("Несоответствие статуса. Удаление строки возможно, только если значение статуса registered")
-	}
+	// if parc.Status != ParcelStatusRegistered {
+	// 	return errors.New("Несоответствие статуса. Удаление строки возможно, только если значение статуса registered")
+	// }
 
-	_, err = s.db.Exec("DELETE FROM parcel WHERE number = :num", sql.Named("num", number))
+	_, err := s.db.Exec("DELETE FROM parcel WHERE number = :num AND status = :stat",
+		sql.Named("num", number),
+		sql.Named("stat", ParcelStatusRegistered))
 
 	return err
 }
